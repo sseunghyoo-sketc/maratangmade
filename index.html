@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>마라탕 요리사 - 마라홀릭</title>
+    <!-- Tailwind CSS for modern responsive styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@400;700;900&display=swap');
+        
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #fcf8f2;
+        }
+        
+        .special-font {
+            font-family: 'Gowun Dodum', sans-serif;
+        }
+
+        @keyframes boiling {
+            0%, 100% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-6px) scale(1.02); }
+        }
+        .boiling { animation: boiling 0.6s infinite ease-in-out; }
+
+        @keyframes steam {
+            0% { transform: translateY(0) scale(0.9); opacity: 0.3; }
+            50% { transform: translateY(-15px) scale(1.1); opacity: 0.8; }
+            100% { transform: translateY(-30px) scale(1.2); opacity: 0; }
+        }
+        .steam-particle {
+            animation: steam 1.5s infinite linear;
+        }
+
+        /* Hover & Animation for click interactions */
+        .ingredient-card {
+            transition: all 0.2s ease;
+        }
+        .ingredient-card:active {
+            transform: scale(0.92);
+        }
+
+        /* Custom scrollbar for ingredient categories */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Flying element effect */
+        @keyframes flyToPot {
+            0% { transform: scale(1) translate(0, 0); opacity: 1; }
+            100% { transform: scale(0.3) translate(var(--tx), var(--ty)); opacity: 0; }
+        }
+        .flying-ingredient {
+            position: absolute;
+            z-index: 100;
+            pointer-events: none;
+            animation: flyToPot 0.8s forwards cubic-bezier(0.25, 1, 0.5, 1);
+        }
+    </style>
+</head>
+<body class="min-h-screen p-3 md:p-8 flex items-center justify-center">
+
+    <!-- Main Game Container Wrapper -->
+    <div class="max-w-3xl w-full bg-white rounded-3xl shadow-2xl overflow-hidden border-4 border-red-600">
+        
+        <!-- Header Section -->
+        <header class="bg-red-600 text-white p-5 text-center shadow-md relative">
+            <div class="absolute left-4 top-1/2 -translate-y-1/2 text-2xl">🌶️</div>
+            <h1 class="text-2xl md:text-3xl font-extrabold tracking-wider special-font">마라탕 요리사: 마라홀릭</h1>
+            <div class="absolute right-4 top-1/2 -translate-y-1/2 text-2xl">🍜</div>
+        </header>
+
+        <!-- Dynamic Game Screen Frame -->
+        <div id="game-container" class="p-4 md:p-8 min-h-[500px] flex flex-col justify-between">
+            
+            <!-- Custom Dynamic Toast Notification instead of alert() -->
+            <div id="toast-message" class="hidden fixed top-5 left-1/2 -translate-x-1/2 z-50 bg-gray-900/90 text-white px-6 py-3 rounded-full font-bold shadow-lg text-center transition-all duration-300">
+                알림 메시지
+            </div>
+
+            <!-- ============================================ -->
+            <!-- 1. WELCOME PHASE (Game Start Screen with Clerk) -->
+            <!-- ============================================ -->
+            <div id="welcome-phase" class="text-center py-8 flex flex-col items-center justify-center my-auto">
+                <div class="relative mb-6">
+                    <!-- Clerk/Chef Character Container -->
+                    <div class="text-8xl md:text-9xl relative z-10 animate-bounce duration-1000">🧑‍🍳</div>
+                    <div class="absolute -bottom-2 left-1/2 -translate-x-1/2 w-28 h-4 bg-gray-200 rounded-full blur-sm"></div>
+                </div>
+                <div class="bg-red-50 rounded-2xl p-5 border border-red-100 mb-8 max-w-md">
+                    <p class="text-red-600 font-bold text-sm uppercase tracking-wider mb-1">Welcome to Malaholic</p>
+                    <h2 class="text-2xl md:text-3xl font-black text-gray-800 mb-2 special-font">"안녕하세요! 마라홀릭입니다!"</h2>
+                    <p class="text-gray-600 text-sm leading-relaxed">
+                        신선한 재료와 매콤한 소스를 직접 골라 나만의 얼큰한 마라탕을 요리해 보세요. 최고의 맛을 이끌어내는 요리사는 바로 당신입니다!
+                    </p>
+                </div>
+                <button onclick="changePhase('selection-phase')" class="bg-red-600 hover:bg-red-700 text-white px-10 py-4 rounded-2xl font-black text-lg md:text-xl shadow-lg hover:shadow-red-200 hover:scale-105 transition-all duration-300 active:scale-95">
+                    마라탕 만들러 가기! 🥣
+                </button>
+            </div>
+
+            <!-- ============================================ -->
+            <!-- 2. SELECTION PHASE (Choose ingredients and Spice) -->
+            <!-- ============================================ -->
+            <div id="selection-phase" class="hidden space-y-6">
+                <!-- Instruction Header -->
+                <div class="flex flex-col md:flex-row md:items-center justify-between border-b pb-3 gap-2">
+                    <div>
+                        <h2 class="text-xl font-extrabold text-gray-800 flex items-center gap-2">
+                            <span>🛒</span> 원하는 재료를 담으세요 <span class="text-sm font-medium text-gray-500">(최대 10개)</span>
+                        </h2>
+                        <p class="text-xs text-gray-400 mt-1">인기 있는 마라탕 필수 재료들이 모두 모여있습니다.</p>
+                    </div>
+                    <div class="bg-red-50 text-red-600 px-3 py-1.5 rounded-full font-bold text-xs self-start md:self-auto border border-red-100">
+                        담은 재료: <span id="selected-counter">0</span> / 10개
+                    </div>
+                </div>
+
+                <!-- Ingredients Grid (Categorized) -->
+                <div class="space-y-4">
+                    <div id="ingredient-categories" class="space-y-4 max-h-[300px] overflow-y-auto pr-2">
+                        <!-- Categories and items will be loaded programmatically -->
+                    </div>
+                </div>
+
+                <!-- Spice Level Selector Section -->
+                <div class="bg-amber-50/50 p-4 rounded-2xl border border-amber-100/80">
+                    <h3 class="text-base font-extrabold text-amber-900 mb-3 flex items-center gap-2">
+                        <span>🌶️</span> 맵기 단계를 결정해 주세요
+                    </h3>
+                    <div id="spice-container" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <button onclick="selectSpice(0, this)" class="spice-btn bg-white hover:bg-red-50 border-2 border-gray-200 text-gray-700 py-3 px-2 rounded-xl font-bold text-sm transition-all flex flex-col items-center justify-center gap-1">
+                            <span class="text-lg">🥣</span>
+                            <span>0단계 (순한맛)</span>
+                        </button>
+                        <button onclick="selectSpice(1, this)" class="spice-btn bg-white hover:bg-red-50 border-2 border-gray-200 text-gray-700 py-3 px-2 rounded-xl font-bold text-sm transition-all flex flex-col items-center justify-center gap-1">
+                            <span class="text-lg">🔥</span>
+                            <span>1단계 (보통맛)</span>
+                        </button>
+                        <button onclick="selectSpice(2, this)" class="spice-btn bg-white hover:bg-red-50 border-2 border-gray-200 text-gray-700 py-3 px-2 rounded-xl font-bold text-sm transition-all flex flex-col items-center justify-center gap-1">
+                            <span class="text-lg">🔥🔥</span>
+                            <span>2단계 (매운맛)</span>
+                        </button>
+                        <button onclick="selectSpice(3, this)" class="spice-btn bg-white hover:bg-red-50 border-2 border-gray-200 text-gray-700 py-3 px-2 rounded-xl font-bold text-sm transition-all flex flex-col items-center justify-center gap-1">
+                            <span class="text-lg">💀</span>
+                            <span>3단계 (지옥맛)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Navigation Action -->
+                <div class="pt-2 flex gap-3">
+                    <button onclick="changePhase('welcome-phase')" class="w-1/4 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold py-4 rounded-xl transition text-sm">
+                        이전으로
+                    </button>
+                    <button onclick="validateSelectionAndProceed()" class="w-3/4 bg-red-600 hover:bg-red-700 text-white font-black py-4 rounded-xl text-base shadow-lg shadow-red-100 transition-all active:scale-98 flex items-center justify-center gap-2">
+                        재료 준비 및 요리하기! 🧑‍🍳
+                    </button>
+                </div>
+            </div>
+
+            <!-- ============================================ -->
+            <!-- 3. INTERACTIVE KITCHEN PHASE (User inputs ingredients) -->
+            <!-- ============================================ -->
+            <div id="kitchen-phase" class="hidden space-y-6">
+                <!-- Instruction Header -->
+                <div class="text-center bg-orange-50 border border-orange-100 p-3 rounded-2xl">
+                    <h2 class="text-lg font-black text-orange-950 flex items-center justify-center gap-2">
+                        👩‍🍳 <span>도마 위의 재료와 소스를 냄비에 쏙! 넣어주세요!</span>
+                    </h2>
+                    <p class="text-xs text-orange-700 mt-1">준비된 재료들을 차례대로 클릭해 모두 넣어 마라탕을 시작합니다.</p>
+                </div>
+
+                <!-- Split Workspace: Board vs Pot -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+                    
+                    <!-- Left: Cutting Board (Ingredients Tray & Sauce Bowl) -->
+                    <div class="bg-stone-100 p-4 rounded-3xl border-4 border-amber-900/10 min-h-[220px] flex flex-col justify-between shadow-inner relative">
+                        <span class="absolute right-3 top-2 text-[10px] text-amber-800 font-bold bg-amber-200/50 px-2 py-0.5 rounded-full uppercase tracking-wider">Chopping Board</span>
+                        
+                        <div>
+                            <h3 class="text-xs font-black text-amber-900 mb-3 border-b border-amber-900/10 pb-1 flex items-center gap-1">
+                                🔪 재료를 클릭하여 넣으세요 (<span id="placed-counter">0</span>/<span id="total-placed-counter">0</span>)
+                            </h3>
+                            <!-- Items on the Board -->
+                            <div id="kitchen-board-items" class="flex flex-wrap gap-2 justify-center py-2">
+                                <!-- User selected ingredients go here -->
+                            </div>
+                        </div>
+
+                        <!-- Sauce Pouring Station inside the Kitchen Board -->
+                        <div class="border-t border-amber-900/10 pt-3 mt-3">
+                            <h3 class="text-xs font-black text-amber-900 mb-2 flex items-center gap-1">
+                                🥣 비법 마라 소스 추가
+                            </h3>
+                            <div id="sauce-station" class="flex items-center justify-between bg-white p-2.5 rounded-2xl border border-amber-200">
+                                <div class="flex items-center gap-2">
+                                    <span id="kitchen-sauce-emoji" class="text-3xl">🌶️</span>
+                                    <div>
+                                        <h4 id="kitchen-sauce-name" class="font-bold text-xs text-gray-800">지옥맛 3단계 소스</h4>
+                                        <p class="text-[10px] text-gray-400">냄비 속 육수를 얼큰하게 만듭니다.</p>
+                                    </div>
+                                </div>
+                                <button id="add-sauce-btn" onclick="pourSauce(this)" class="bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded-xl font-bold text-xs shadow-md transition-all active:scale-95">
+                                    소스 붓기
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Large interactive hot pot -->
+                    <div class="flex flex-col items-center justify-center py-4 relative">
+                        
+                        <!-- Steam Animation container (Only active during boiling/cooking but subtly on adding) -->
+                        <div id="pot-steam" class="absolute -top-4 left-1/2 -translate-x-1/2 flex gap-3 h-8 opacity-0 transition-opacity duration-500">
+                            <span class="steam-particle text-xl text-gray-300 opacity-60">💨</span>
+                            <span class="steam-particle text-2xl text-gray-300 opacity-60" style="animation-delay: 0.3s">💨</span>
+                            <span class="steam-particle text-xl text-gray-300 opacity-60" style="animation-delay: 0.6s">💨</span>
+                        </div>
+
+                        <!-- Beautiful Hot Pot Body -->
+                        <div id="cooking-pot-graphic" class="relative w-52 h-44 md:w-60 md:h-52 bg-zinc-400 rounded-b-full border-t-8 border-red-900 shadow-xl flex flex-col items-center justify-start overflow-hidden">
+                            <!-- Metal Pot Ears / Handles -->
+                            <div class="absolute -left-4 top-10 w-4 h-10 bg-zinc-500 rounded-l-md shadow-md"></div>
+                            <div class="absolute -right-4 top-10 w-4 h-10 bg-zinc-500 rounded-r-md shadow-md"></div>
+                            
+                            <!-- The soup layer inside the pot -->
+                            <div id="soup-fluid" class="w-full h-full bg-orange-100 transition-colors duration-1000 relative p-4">
+                                <!-- Inner broth decoration layer -->
+                                <div id="soup-bubbles" class="absolute inset-0 bg-white/10 hidden"></div>
+                                
+                                <!-- Floating ingredients inside the pot -->
+                                <div id="pot-floating-elements" class="w-full h-full flex flex-wrap gap-1.5 items-center justify-center overflow-hidden content-center">
+                                    <!-- Added elements display here as small floating emojis -->
+                                    <p id="empty-pot-text" class="text-xs text-amber-800/60 font-bold text-center select-none">
+                                        아직 냄비가 텅 비어있어요!<br>재료와 소스를 가득 채워보세요.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Small Stove Stand Graphic -->
+                        <div class="w-44 h-4 bg-zinc-800 rounded-full mt-1 shadow-md"></div>
+                        <div class="w-36 h-2 bg-red-600/60 rounded-full mt-0.5 animate-pulse"></div>
+                    </div>
+
+                </div>
+
+                <!-- Kitchen controls / Boil action -->
+                <div class="pt-4 flex gap-3 border-t">
+                    <button onclick="changePhase('selection-phase')" class="w-1/4 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold py-4 rounded-xl transition text-sm">
+                        재선택하기
+                    </button>
+                    <button id="final-boil-btn" onclick="startBoilingProcess()" disabled class="w-3/4 bg-gray-300 text-gray-500 font-black py-4 rounded-xl text-base transition-all flex items-center justify-center gap-2 cursor-not-allowed">
+                        🔥 보글보글 끓이기! (재료&소스 대기중)
+                    </button>
+                </div>
+            </div>
+
+            <!-- ============================================ -->
+            <!-- 4. BOILING PHASE (Progress and Steam effects) -->
+            <!-- ============================================ -->
+            <div id="cooking-phase" class="hidden text-center py-10 my-auto">
+                <!-- Large Pot with massive steam and bubble boiling action -->
+                <div class="relative w-48 h-48 mx-auto mb-10 flex flex-col items-center justify-center">
+                    
+                    <!-- Highly energetic steam particles -->
+                    <div class="absolute -top-12 left-1/2 -translate-x-1/2 flex gap-4">
+                        <span class="steam-particle text-3xl text-stone-300" style="animation-duration: 0.8s;">💨</span>
+                        <span class="steam-particle text-4xl text-stone-300" style="animation-duration: 1.1s; animation-delay: 0.2s;">💨</span>
+                        <span class="steam-particle text-3xl text-stone-300" style="animation-duration: 0.9s; animation-delay: 0.4s;">💨</span>
+                    </div>
+
+                    <!-- Boiling Hotpot container -->
+                    <div class="w-48 h-36 bg-zinc-400 rounded-b-full border-t-8 border-red-950 shadow-2xl boiling flex flex-col overflow-hidden relative">
+                        <div class="absolute -left-3 top-8 w-3 h-8 bg-zinc-500 rounded-l-md"></div>
+                        <div class="absolute -right-3 top-8 w-3 h-8 bg-zinc-500 rounded-r-md"></div>
+                        
+                        <!-- Rich boiling Red soup with bubbles -->
+                        <div id="boiling-soup-fluid" class="w-full h-full p-4 flex flex-wrap gap-2 items-center justify-center content-center">
+                            <!-- Selected ingredient emojis splash around in pot -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Custom Progress bar with flame icon -->
+                <div class="max-w-md mx-auto">
+                    <div class="flex items-center justify-between mb-2 px-1">
+                        <span id="cooking-step-txt" class="text-sm font-black text-red-600 flex items-center gap-1.5">
+                            <span class="animate-ping w-2.5 h-2.5 rounded-full bg-red-600 inline-block"></span>
+                            비법 마라향 소스 우려내는 중...
+                        </span>
+                        <span id="cooking-percentage" class="text-sm font-extrabold text-gray-500">0%</span>
+                    </div>
+                    <div class="w-full bg-gray-100 rounded-full h-4 p-0.5 border border-gray-200 shadow-inner">
+                        <div id="progress" class="bg-gradient-to-r from-orange-500 via-red-500 to-red-600 h-2.5 rounded-full transition-all duration-300 shadow-md" style="width: 0%"></div>
+                    </div>
+                    <p class="text-xs text-gray-400 mt-3">강한 화력으로 완벽한 온도에서 조리하는 중입니다!</p>
+                </div>
+            </div>
+
+            <!-- ============================================ -->
+            <!-- 5. RESULT PHASE (Tasty outcome card) -->
+            <!-- ============================================ -->
+            <div id="result-phase" class="hidden text-center py-6">
+                <span class="text-xs font-black uppercase tracking-widest text-red-600 bg-red-50 px-3 py-1 rounded-full border border-red-200">Cooking Success</span>
+                <h2 class="text-3xl font-black text-gray-800 mt-3 mb-6 special-font">나만의 명품 마라탕 완성!</h2>
+                
+                <!-- Complete Presentation Dish -->
+                <div class="relative w-56 h-56 mx-auto mb-8 bg-red-50 rounded-full border-4 border-amber-950 p-4 shadow-xl flex items-center justify-center">
+                    <div class="absolute inset-2 border border-dashed border-red-200 rounded-full"></div>
+                    <div class="text-8xl relative z-10 animate-bounce duration-1000">🍜</div>
+                    <div class="absolute bottom-2 left-1/2 -translate-x-1/2 w-44 h-6 bg-black/10 rounded-full blur-md"></div>
+                </div>
+
+                <!-- Result Detailed Card -->
+                <div class="max-w-md mx-auto bg-stone-50 border border-stone-200 rounded-2xl p-5 shadow-sm text-left mb-8">
+                    <div class="flex items-center justify-between mb-3 pb-2 border-b border-stone-200/80">
+                        <span class="font-extrabold text-sm text-gray-800">주문서 요약</span>
+                        <span id="result-spice-tag" class="text-xs bg-red-600 text-white font-bold px-2 py-0.5 rounded-md">매운맛 (2단계)</span>
+                    </div>
+                    
+                    <div class="space-y-2">
+                        <div>
+                            <span class="text-xs text-gray-400 font-bold block mb-1">듬뿍 담긴 명품 재료</span>
+                            <div id="result-ingredients-box" class="flex flex-wrap gap-1.5">
+                                <!-- Rendered selected items -->
+                            </div>
+                        </div>
+                        <div class="pt-2">
+                            <span class="text-xs text-gray-400 font-bold block mb-1">수석 주방장 총평</span>
+                            <p id="chef-evaluation" class="text-xs font-bold text-stone-700 leading-relaxed">
+                                진하고 칼칼한 국물 맛이 일품입니다! 알맞게 익은 재료들이 조화롭게 어우러졌습니다.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Final Action buttons -->
+                <div class="flex flex-col sm:flex-row gap-3 max-w-sm mx-auto">
+                    <button onclick="shareRecipe()" class="w-full sm:w-1/2 bg-amber-500 hover:bg-amber-600 text-white font-extrabold py-3.5 rounded-xl text-sm transition-all active:scale-95">
+                        레시피 복사하기 📋
+                    </button>
+                    <button onclick="resetGame()" class="w-full sm:w-1/2 bg-red-600 hover:bg-red-700 text-white font-black py-3.5 rounded-xl text-sm transition-all active:scale-95">
+                        새로 요리하기 🧑‍🍳
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Main Game Mechanics & State Script -->
+    <script>
+        // Full catalog of ingredients categorized with clean Emojis
+        const ingredientCategories = [
+            {
+                name: "🥬 채소류",
+                items: [
+                    { name: "청경채", icon: "🥬" }, { name: "배추", icon: "🥬" }, { name: "알배추", icon: "🥬" },
+                    { name: "양배추", icon: "🥬" }, { name: "얼갈이배추", icon: "🥬" }, { name: "시금치", icon: "🥬" },
+                    { name: "숙주", icon: "🌱" }, { name: "콩나물", icon: "🌱" }, { name: "쑥갓", icon: "🌿" },
+                    { name: "고수", icon: "🌿" }, { name: "브로콜리", icon: "🥦" }, { name: "단호박", icon: "🎃" },
+                    { name: "새송이버섯", icon: "🍄" }, { name: "팽이버섯", icon: "🍄" }, { name: "느타리버섯", icon: "🍄" },
+                    { name: "백목이버섯", icon: "🍄" }, { name: "흑목이버섯", icon: "🍄" }, { name: "연근", icon: "🥕" },
+                    { name: "감자", icon: "🥔" }, { name: "고구마", icon: "🍠" }
+                ]
+            },
+            {
+                name: "🍜 면·떡류",
+                items: [
+                    { name: "중국당면", icon: "🍜" }, { name: "넓적당면", icon: "🍝" }, { name: "납작당면", icon: "🍜" },
+                    { name: "분모자", icon: "🍡" }, { name: "옥수수면", icon: "🌽" }, { name: "라면사리", icon: "🍜" },
+                    { name: "우동사리", icon: "🍜" }, { name: "칼국수면", icon: "🍜" }, { name: "떡국떡", icon: "🍡" },
+                    { name: "치즈떡", icon: "🧀" }, { name: "고구마떡", icon: "🍠" }, { name: "곤약면", icon: "🍜" }
+                ]
+            },
+            {
+                name: "🥩 육류·해산물",
+                items: [
+                    { name: "소고기", icon: "🥩" }, { name: "차돌박이", icon: "🥩" }, { name: "우삼겹", icon: "🥩" },
+                    { name: "양고기", icon: "🥩" }, { name: "대패삼겹", icon: "🥓" }, { name: "새우", icon: "🦐" },
+                    { name: "오징어", icon: "🦑" }, { name: "쭈꾸미", icon: "🐙" }, { name: "게맛살", icon: "🦀" }
+                ]
+            },
+            {
+                name: "🍥 두부·어묵·기타",
+                items: [
+                    { name: "푸주", icon: "🥢" }, { name: "건두부", icon: "🫕" }, { name: "얼린두부", icon: "🧊" },
+                    { name: "유부", icon: "🧆" }, { name: "두부피", icon: "🥢" }, { name: "메추리알", icon: "🥚" },
+                    { name: "비엔나소시지", icon: "🌭" }, { name: "스팸", icon: "🥩" }, { name: "물만두", icon: "🥟" },
+                    { name: "피쉬볼", icon: "🍥" }, { name: "치즈피쉬볼", icon: "🧀" }, { name: "새우볼", icon: "🍥" },
+                    { name: "문어볼", icon: "🐙" }, { name: "고기완자", icon: "🍡" }, { name: "수제비", icon: "🥟" }
+                ]
+            }
+        ];
+
+        // Flat helper to quickly fetch icon by ingredient name
+        function getIngredientIcon(name) {
+            for (let cat of ingredientCategories) {
+                let match = cat.items.find(item => item.name === name);
+                if (match) return match.icon;
+            }
+            return "🥘";
+        }
+
+        // Sauce settings
+        const spiceInfo = [
+            { level: 0, name: "0단계 (순한맛)", emoji: "🥣", color: "#fed7aa" }, // Light orange tint
+            { level: 1, name: "1단계 (보통맛)", emoji: "🔥", color: "#f87171" }, // Soft red tint
+            { level: 2, name: "2단계 (매운맛)", emoji: "🔥🔥", color: "#dc2626" }, // Strong red
+            { level: 3, name: "3단계 (지옥맛)", emoji: "💀", color: "#7f1d1d" }  // Dark/black-red
+        ];
+
+        // Active State variables
+        let selectedIngredients = [];
+        let selectedSpice = -1;
+        let addedIngredients = [];
+        let isSauceAdded = false;
+
+        // Custom Toast Helper (Replacing standard window.alert)
+        function showToast(message) {
+            const toast = document.getElementById('toast-message');
+            toast.innerText = message;
+            toast.classList.remove('hidden');
+            toast.classList.add('opacity-100');
+            
+            setTimeout(() => {
+                toast.classList.add('opacity-0');
+                setTimeout(() => {
+                    toast.classList.add('hidden');
+                    toast.classList.remove('opacity-0');
+                }, 300);
+            }, 2500);
+        }
+
+        // Initialize and draw ingredients board
+        function renderSelectionScreen() {
+            const container = document.getElementById('ingredient-categories');
+            container.innerHTML = '';
+
+            ingredientCategories.forEach(category => {
+                const categoryBox = document.createElement('div');
+                categoryBox.className = "space-y-2 border-b border-gray-100 pb-3 last:border-none";
+
+                const categoryTitle = document.createElement('h3');
+                categoryTitle.className = "text-sm font-bold text-gray-500 mb-2";
+                categoryTitle.innerText = category.name;
+                categoryBox.appendChild(categoryTitle);
+
+                const grid = document.createElement('div');
+                grid.className = "grid grid-cols-2 sm:grid-cols-4 gap-2";
+
+                category.items.forEach(item => {
+                    const isSelected = selectedIngredients.includes(item.name);
+                    const btn = document.createElement('button');
+                    btn.type = "button";
+                    btn.className = `ingredient-card flex items-center gap-2 p-2.5 border-2 rounded-xl text-left transition-all ${
+                        isSelected 
+                        ? 'border-red-600 bg-red-50/80 text-red-900 font-extrabold shadow-sm' 
+                        : 'border-gray-200 bg-white hover:bg-stone-50 text-gray-700'
+                    }`;
+                    
+                    btn.innerHTML = `
+                        <span class="text-xl select-none">${item.icon}</span>
+                        <span class="text-xs select-none">${item.name}</span>
+                    `;
+                    btn.onclick = () => toggleIngredientSelection(item.name, btn);
+                    grid.appendChild(btn);
+                });
+
+                categoryBox.appendChild(grid);
+                container.appendChild(categoryBox);
+            });
+
+            // Keep counters matching
+            document.getElementById('selected-counter').innerText = selectedIngredients.length;
+        }
+
+        // Selection Toggle Logic
+        function toggleIngredientSelection(name, buttonElement) {
+            const index = selectedIngredients.indexOf(name);
+            if (index > -1) {
+                // Remove item
+                selectedIngredients.splice(index, 1);
+                buttonElement.classList.remove('border-red-600', 'bg-red-50/80', 'text-red-900', 'font-extrabold', 'shadow-sm');
+                buttonElement.classList.add('border-gray-200', 'bg-white');
+            } else {
+                // Add item with checking the limit (max 10)
+                if (selectedIngredients.length >= 10) {
+                    showToast("🥗 재료는 최대 10개까지 선택할 수 있어요!");
+                    return;
+                }
+                selectedIngredients.push(name);
+                buttonElement.classList.remove('border-gray-200', 'bg-white');
+                buttonElement.classList.add('border-red-600', 'bg-red-50/80', 'text-red-900', 'font-extrabold', 'shadow-sm');
+            }
+            
+            document.getElementById('selected-counter').innerText = selectedIngredients.length;
+        }
+
+        // Spice selection state modifier
+        function selectSpice(level, btn) {
+            selectedSpice = level;
+            document.querySelectorAll('.spice-btn').forEach(b => {
+                b.classList.remove('border-red-600', 'bg-red-50/80', 'text-red-900', 'font-extrabold');
+                b.classList.add('border-gray-200', 'bg-white');
+            });
+            btn.classList.remove('border-gray-200', 'bg-white');
+            btn.classList.add('border-red-600', 'bg-red-50/80', 'text-red-900', 'font-extrabold');
+        }
+
+        // Validate selection and go into the interactive kitchen
+        function validateSelectionAndProceed() {
+            if (selectedIngredients.length === 0) {
+                showToast("🥣 재료를 1개 이상 10개 이하로 골라주세요!");
+                return;
+            }
+            if (selectedSpice === -1) {
+                showToast("🌶️ 마라탕의 맵기를 골라주세요!");
+                return;
+            }
+
+            // Proceed to Kitchen Phase
+            changePhase('kitchen-phase');
+            setupInteractiveKitchen();
+        }
+
+        // Generic phase/screen routing system
+        function changePhase(phaseId) {
+            // Hide all phases
+            document.getElementById('welcome-phase').classList.add('hidden');
+            document.getElementById('selection-phase').classList.add('hidden');
+            document.getElementById('kitchen-phase').classList.add('hidden');
+            document.getElementById('cooking-phase').classList.add('hidden');
+            document.getElementById('result-phase').classList.add('hidden');
+
+            // Show selected phase
+            document.getElementById(phaseId).classList.remove('hidden');
+
+            if (phaseId === 'selection-phase') {
+                renderSelectionScreen();
+            }
+        }
+
+        // =======================================================
+        // INTERACTIVE KITCHEN DESIGN AND GAME LOGIC
+        // =======================================================
+
+        function setupInteractiveKitchen() {
+            // Reset state
+            addedIngredients = [];
+            isSauceAdded = false;
+
+            // Reset UI components
+            const finalBoilBtn = document.getElementById('final-boil-btn');
+            finalBoilBtn.disabled = true;
+            finalBoilBtn.className = "w-3/4 bg-gray-300 text-gray-500 font-black py-4 rounded-xl text-base transition-all flex items-center justify-center gap-2 cursor-not-allowed";
+            finalBoilBtn.innerHTML = "🔥 보글보글 끓이기! (재료&소스 대기중)";
+
+            const addSauceBtn = document.getElementById('add-sauce-btn');
+            addSauceBtn.disabled = false;
+            addSauceBtn.innerText = "소스 붓기";
+            addSauceBtn.className = "bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded-xl font-bold text-xs shadow-md transition-all active:scale-95";
+
+            // Update sauce status on card
+            const currentSpiceObj = spiceInfo[selectedSpice];
+            document.getElementById('kitchen-sauce-emoji').innerText = currentSpiceObj.emoji;
+            document.getElementById('kitchen-sauce-name').innerText = currentSpiceObj.name;
+
+            // Render pot background to light (no spice yet)
+            const soupFluid = document.getElementById('soup-fluid');
+            soupFluid.style.backgroundColor = '#fef3c7'; // clean raw bone soup
+            
+            // Clear floating pot items
+            const floatingContainer = document.getElementById('pot-floating-elements');
+            floatingContainer.innerHTML = `<p id="empty-pot-text" class="text-xs text-amber-800/60 font-bold text-center select-none">아직 냄비가 텅 비어있어요!<br>재료와 소스를 가득 채워보세요.</p>`;
+
+            // Render board items (Click to add to pot)
+            renderKitchenBoard();
+        }
+
+        function renderKitchenBoard() {
+            const tray = document.getElementById('kitchen-board-items');
+            tray.innerHTML = '';
+
+            const unaddedItems = selectedIngredients.filter(item => !addedIngredients.includes(item));
+
+            unaddedItems.forEach(name => {
+                const icon = getIngredientIcon(name);
+                const itemChip = document.createElement('button');
+                itemChip.className = "bg-white hover:bg-orange-50 border border-gray-200 px-3 py-2 rounded-2xl flex items-center gap-1.5 text-xs font-bold shadow-sm transition-transform active:scale-90 animate-fade-in";
+                itemChip.innerHTML = `<span>${icon}</span> <span>${name}</span>`;
+                
+                // Animation fly effect and action
+                itemChip.onclick = (e) => putIngredientInPot(name, icon, e.target);
+                tray.appendChild(itemChip);
+            });
+
+            // Update Counters
+            document.getElementById('placed-counter').innerText = addedIngredients.length;
+            document.getElementById('total-placed-counter').innerText = selectedIngredients.length;
+        }
+
+        function putIngredientInPot(name, icon, clickedElement) {
+            // Find coordinates to play fly animation
+            const rect = clickedElement.getBoundingClientRect();
+            const potElement = document.getElementById('cooking-pot-graphic');
+            const potRect = potElement.getBoundingClientRect();
+
+            // Calculate translations
+            const tx = potRect.left + (potRect.width / 2) - rect.left - 15;
+            const ty = potRect.top + (potRect.height / 3) - rect.top - 15;
+
+            // Create flyer
+            const flyer = document.createElement('div');
+            flyer.className = "flying-ingredient text-2xl";
+            flyer.innerText = icon;
+            flyer.style.left = `${rect.left + window.scrollX}px`;
+            flyer.style.top = `${rect.top + window.scrollY}px`;
+            flyer.style.setProperty('--tx', `${tx}px`);
+            flyer.style.setProperty('--ty', `${ty}px`);
+            document.body.appendChild(flyer);
+
+            // Clean flyer up on end
+            flyer.addEventListener('animationend', () => {
+                flyer.remove();
+            });
+
+            // Add state
+            addedIngredients.push(name);
+
+            // Hide empty pot text inside fluid
+            const emptyText = document.getElementById('empty-pot-text');
+            if (emptyText) emptyText.remove();
+
+            // Append item into Pot fluid
+            const floatingContainer = document.getElementById('pot-floating-elements');
+            
+            const miniFloating = document.createElement('div');
+            miniFloating.className = "text-xl transition-all duration-300 transform scale-0 animate-bounce cursor-default select-none hover:scale-125";
+            miniFloating.innerText = icon;
+            miniFloating.title = name;
+            
+            // Random floating rotation
+            const randomRotation = Math.floor(Math.random() * 60) - 30;
+            miniFloating.style.transform = `rotate(${randomRotation}deg)`;
+            
+            floatingContainer.appendChild(miniFloating);
+            setTimeout(() => miniFloating.classList.remove('scale-0'), 10);
+
+            // Refresh Board
+            renderKitchenBoard();
+            checkKitchenCompletion();
+        }
+
+        // Add Sauce into hot pot and change soup color dynamically
+        function pourSauce(btn) {
+            if (isSauceAdded) return;
+            isSauceAdded = true;
+
+            // Disable button
+            btn.disabled = true;
+            btn.innerText = "소스 추가됨 ✔️";
+            btn.className = "bg-stone-300 text-stone-500 px-3 py-1.5 rounded-xl font-bold text-xs cursor-not-allowed";
+
+            // Visual feedback: Change color of soup based on spice level selection
+            const currentSpiceObj = spiceInfo[selectedSpice];
+            const soupFluid = document.getElementById('soup-fluid');
+            soupFluid.style.backgroundColor = currentSpiceObj.color;
+
+            // Pop sound or visual effect simulation
+            showToast(`🔥 ${currentSpiceObj.name} 육수 소스를 시원하게 부었습니다!`);
+            
+            checkKitchenCompletion();
+        }
+
+        // Check if user is ready to boil
+        function checkKitchenCompletion() {
+            const hasAllIngredients = addedIngredients.length === selectedIngredients.length;
+            const finalBoilBtn = document.getElementById('final-boil-btn');
+
+            if (hasAllIngredients && isSauceAdded) {
+                finalBoilBtn.disabled = false;
+                finalBoilBtn.className = "w-3/4 bg-red-600 hover:bg-red-700 text-white font-black py-4 rounded-xl text-base shadow-lg shadow-red-200 hover:scale-102 transition-all active:scale-98 cursor-pointer";
+                finalBoilBtn.innerHTML = "🔥 완성도 최고! 지금 바로 끓이기 시작!";
+            } else {
+                finalBoilBtn.disabled = true;
+                finalBoilBtn.className = "w-3/4 bg-gray-300 text-gray-500 font-black py-4 rounded-xl text-base transition-all flex items-center justify-center gap-2 cursor-not-allowed";
+                
+                let missingStr = "";
+                if (!hasAllIngredients && !isSauceAdded) missingStr = "재료와 소스를";
+                else if (!hasAllIngredients) missingStr = "남은 재료들을";
+                else missingStr = "마라 소스를";
+                
+                finalBoilBtn.innerHTML = `⚠️ ${missingStr} 모두 넣어주세요!`;
+            }
+        }
+
+        // =======================================================
+        // BOILING AND AUTOMATED COOKING PROGRESS
+        // =======================================================
+
+        function startBoilingProcess() {
+            changePhase('cooking-phase');
+
+            // Setup boiling soup content view with user ingredients
+            const boilSoup = document.getElementById('boiling-soup-fluid');
+            boilSoup.style.backgroundColor = spiceInfo[selectedSpice].color;
+            boilSoup.innerHTML = '';
+            
+            selectedIngredients.forEach(name => {
+                const span = document.createElement('span');
+                span.className = "text-3xl animate-bounce";
+                span.style.animationDelay = `${Math.random() * 0.5}s`;
+                span.innerText = getIngredientIcon(name);
+                boilSoup.appendChild(span);
+            });
+
+            // Start Cooking Progress Bar and text phases
+            let progress = 0;
+            const progressTracker = document.getElementById('progress');
+            const percentTxt = document.getElementById('cooking-percentage');
+            const statusTxt = document.getElementById('cooking-step-txt');
+
+            const cookingTexts = [
+                "🍲 사골 깊은 육수에 마라유를 고루 섞는 중...",
+                "🥬 야채가 사근사근 완벽히 숨 죽는 중...",
+                "🥩 차돌박이와 고기가 우러나 감칠맛 폭발 중...",
+                "🍜 넓적당면과 분모자가 쫀득쫀득하게 익어가는 중...",
+                "✨ 드디어 세상에서 가장 환상적인 향이 나는 중!"
+            ];
+
+            const interval = setInterval(() => {
+                progress += 2;
+                progressTracker.style.width = progress + "%";
+                percentTxt.innerText = progress + "%";
+
+                // Text sequence changes based on percentage
+                const textIndex = Math.floor(progress / 20);
+                if (textIndex < cookingTexts.length) {
+                    statusTxt.innerHTML = `<span class="animate-ping w-2.5 h-2.5 rounded-full bg-red-600 inline-block"></span> ${cookingTexts[textIndex]}`;
+                }
+
+                if (progress >= 100) {
+                    clearInterval(interval);
+                    showFinalResult();
+                }
+            }, 100);
+        }
+
+        // =======================================================
+        // RESULT PROCESSING AND ANALYSIS
+        // =======================================================
+
+        function showFinalResult() {
+            changePhase('result-phase');
+
+            // Spice level tag customization
+            const resultSpice = document.getElementById('result-spice-tag');
+            const currentSpiceObj = spiceInfo[selectedSpice];
+            resultSpice.innerText = currentSpiceObj.name;
+            resultSpice.style.backgroundColor = currentSpiceObj.color;
+
+            // Render ingredients list inside summary box
+            const resultIngContainer = document.getElementById('result-ingredients-box');
+            resultIngContainer.innerHTML = '';
+
+            selectedIngredients.forEach(name => {
+                const icon = getIngredientIcon(name);
+                const tag = document.createElement('span');
+                tag.className = "inline-flex items-center gap-1 bg-white border border-stone-200 px-2 py-1 rounded-lg text-xs font-bold text-stone-800 shadow-2xs";
+                tag.innerHTML = `<span>${icon}</span><span>${name}</span>`;
+                resultIngContainer.appendChild(tag);
+            });
+
+            // Customized evaluation comments based on ingredient variety and choices
+            const evaluation = document.getElementById('chef-evaluation');
+            let evaluationText = "";
+
+            const hasCoriander = selectedIngredients.includes("고수");
+            const hasBeef = selectedIngredients.some(i => ["소고기", "차돌박이", "우삼겹", "양고기"].includes(i));
+            const hasVeggies = selectedIngredients.some(i => ["청경채", "배추", "알배추", "숙주"].includes(i));
+            const hasNoodles = selectedIngredients.some(i => ["중국당면", "넓적당면", "분모자"].includes(i));
+
+            if (hasCoriander) {
+                evaluationText += "🌿 향긋한 고수를 마라탕에 올려 먹을 줄 아는 깊은 내공을 가진 고수 주방장님이시군요! ";
+            }
+            if (hasBeef) {
+                evaluationText += "🥩 고소한 고기 기름이 국물에 깊고 녹진하게 퍼져 풍미가 최고조에 달했습니다! ";
+            } else {
+                evaluationText += "🥬 야채 중심의 깔끔하고 개운한 자연의 국물 맛이 살아있어 아주 건강한 마라탕입니다! ";
+            }
+
+            if (hasNoodles) {
+                evaluationText += "🍜 한입 씹을 때마다 쫄깃한 분모자와 당면이 입안에 찰싹 달라붙어 완벽한 식감을 줍니다.";
+            } else {
+                evaluationText += "🍢 풍성한 건두부와 완자들이 깊은 육수 국물을 흠뻑 머금어 씹을 때마다 육즙이 가득 퍼집니다.";
+            }
+
+            evaluation.innerText = evaluationText;
+        }
+
+        // Share/Copy Recipe Function (Supports restricted frame execution gracefully)
+        function shareRecipe() {
+            const currentSpiceObj = spiceInfo[selectedSpice];
+            const textToCopy = `[마라탕 요리사] 내가 만든 명품 마라탕 레시피 🌶️\n\n` +
+                               `- 맵기: ${currentSpiceObj.name}\n` +
+                               `- 재료: ${selectedIngredients.join(", ")}\n\n` +
+                               `지금 마라홀릭에서 당신의 취향에 딱 맞는 마라탕을 완성해 보세요! 🍜`;
+
+            // Fallback for iFrame restrictions
+            const textarea = document.createElement("textarea");
+            textarea.value = textToCopy;
+            textarea.style.position = "fixed";  // Avoid scrolling to bottom
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                const successful = document.execCommand('copy');
+                if (successful) {
+                    showToast("📋 레시피가 클립보드에 복사되었습니다!");
+                } else {
+                    showToast("⚠️ 복사에 실패했습니다. 직접 복사해 보세요.");
+                }
+            } catch (err) {
+                showToast("⚠️ 복사 권한이 제한되어 있습니다.");
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // Reset game to play again
+        function resetGame() {
+            selectedIngredients = [];
+            selectedSpice = -1;
+            addedIngredients = [];
+            isSauceAdded = false;
+            
+            // Clean active buttons visual classes
+            document.querySelectorAll('.spice-btn').forEach(b => {
+                b.classList.remove('border-red-600', 'bg-red-50/80', 'text-red-900', 'font-extrabold');
+                b.classList.add('border-gray-200', 'bg-white');
+            });
+
+            changePhase('welcome-phase');
+        }
+    </script>
+</body>
+</html>
